@@ -17,7 +17,7 @@ UTF-8, запятая, заголовок обязателен. Русские �
   A6  role_mismatch                 - роль при закрытии не соответствует этапу
   A7  user_multiple_roles           - один UserId в процессе выступает в разных ролях
   A8  extra_stage                   - этап вне стандартного маршрута (требует ручной проверки)
-  A9  duration_outlier              - рабочая длительность задачи > Q3 + 3*IQR по ActivityName
+  A9  duration_outlier              - рабочая длительность задачи > Q3 + 3*IQR по ActivityName И > 24 ч (3 рабочих дня)
   A10 event_after_snapshot          - событие после 2026-07-01 00:00 UTC+3
 """
 
@@ -55,6 +55,9 @@ LEGAL_REQUIRED_FOR = "contract"
 
 # стандартный маршрут (известные этапы); всё вне - extra_stage
 KNOWN_STAGES = {REGISTRATION, CHECK, REWORK, MANAGER, BUDGET, LEGAL, EXEC, FINISH}
+
+# абсолютный порог для A9 duration_outlier, часы (24 ч = 3 рабочих дня)
+DURATION_ABS_MIN_HOURS = 24.0
 
 # роль при закрытии по этапу (A6)
 ROLE_BY_STAGE = {
@@ -152,10 +155,16 @@ def detect(df: pd.DataFrame) -> list[dict]:
         for _, t in tasks.iterrows():
             name = t["ActivityName"]
             wh = t["working_hours"]
-            if name in thresholds and pd.notna(wh) and float(wh) > thresholds[name]:
+            if (
+                name in thresholds
+                and pd.notna(wh)
+                and float(wh) > thresholds[name]
+                and float(wh) > DURATION_ABS_MIN_HOURS
+            ):
                 add(t["ProcessInstanceId"], "duration_outlier",
                     f"Рабочая длительность задания '{name}' (TaskId {t['TaskId']}) = {float(wh):.2f} ч, "
-                    f"выше порога Q3+3*IQR = {thresholds[name]:.2f} ч для этого ActivityName")
+                    f"выше порога Q3+3*IQR = {thresholds[name]:.2f} ч для этого ActivityName "
+                    f"и абсолютного порога {DURATION_ABS_MIN_HOURS:.0f} ч (3 рабочих дня)")
 
     # ---- A10 event_after_snapshot: события после среза 2026-07-01 00:00 +0300
     after = df[df["Timestamp"].notna() & (df["Timestamp"] > SNAPSHOT)]
