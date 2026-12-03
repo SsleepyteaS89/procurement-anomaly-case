@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""01_load_and_check.py — первичная загрузка и проверка качества данных.
+"""01_load_and_check.py - первичная загрузка и проверка качества данных.
 
-Вход:  data/raw/students.csv (разделитель — запятая, кодировка — utf-8-sig)
+Вход:  data/raw/students.csv (разделитель - запятая, кодировка - utf-8-sig)
 Выход: outputs/summary_tables/data_quality.md (отчёт в «красивом» Markdown)
 
 Проверки качества:
@@ -89,9 +89,9 @@ def is_blank(series: pd.Series) -> pd.Series:
 def md_cell(value: object) -> str:
     """Экранировать значение для ячейки Markdown-таблицы."""
     if value is None or (isinstance(value, float) and pd.isna(value)):
-        return "—"
+        return "-"
     s = str(value).replace("|", "\\|").replace("\n", " ").replace("\r", " ").strip()
-    return s if s else "—"
+    return s if s else "-"
 
 
 def md_table(
@@ -106,7 +106,7 @@ def md_table(
         "| " + " | ".join("---" for _ in headers) + " |",
     ]
     if not rows:
-        lines.append("| " + " | ".join([empty_note] + ["—"] * (len(headers) - 1)) + " |")
+        lines.append("| " + " | ".join([empty_note] + ["-"] * (len(headers) - 1)) + " |")
     for row in rows:
         lines.append("| " + " | ".join(md_cell(v) for v in row) + " |")
     return "\n".join(lines)
@@ -114,20 +114,20 @@ def md_table(
 
 def fmt_ts(value: object) -> str:
     if value is None or pd.isna(value):
-        return "—"
+        return "-"
     return pd.Timestamp(value).strftime("%Y-%m-%d %H:%M:%S %z")
 
 
 def fmt_num(value: float, digits: int = 2) -> str:
     if pd.isna(value):
-        return "—"
+        return "-"
     return f"{value:,.{digits}f}".replace(",", " ")
 
 
 def example_rows(frame: pd.DataFrame, cols: Sequence[str], n: int = 5) -> list[list[str]]:
     out: list[list[str]] = []
     for _, row in frame.head(n).iterrows():
-        out.append(["—" if pd.isna(row.get(c)) else str(row.get(c, "")) for c in cols])
+        out.append(["-" if pd.isna(row.get(c)) else str(row.get(c, "")) for c in cols])
     return out
 
 
@@ -142,7 +142,7 @@ def created_precedes(
     """Создание задания предшествует его закрытию?
 
     Внутри одного процесса авторитетный порядок задаётся числовым EventIndex
-    (разрешает совпадение по секунде); при равенстве индексов — временем.
+    (разрешает совпадение по секунде); при равенстве индексов - временем.
     Для событий в разных процессах сравниваем только время.
     """
     if c_pid == d_pid:
@@ -375,7 +375,7 @@ def build_report(
         f"**Часовой пояс:** `{TZ}` (UTC+3); `Timestamp` приведён к нему из ISO 8601.  \n"
         f"**Дата среза:** {fmt_ts(SNAPSHOT)}.  \n"
         f"**Диапазон событий в данных:** {ts_min} … {ts_max}.  \n"
-        "Сортировка внутри процесса — по числовому `EventIndex`. Сгенерировано `src/01_load_and_check.py`."
+        "Сортировка внутри процесса - по числовому `EventIndex`. Сгенерировано `src/01_load_and_check.py`."
     )
 
     # ---------- Сводка ----------
@@ -437,7 +437,7 @@ def build_report(
     s3 = [
         "## 3. Сопоставление `task_created` / `task_completed` по `TaskId`",
         f"`task_created` всего: **{linkage['created_total']}**; `task_completed` всего: **{linkage['completed_total']}**.  \n"
-        "Сопоставление — по `TaskId`; «предшествующее» проверяется по числовому `EventIndex` (внутри процесса) и `Timestamp`.  \n"
+        "Сопоставление - по `TaskId`; «предшествующее» проверяется по числовому `EventIndex` (внутри процесса) и `Timestamp`.  \n"
         "Повтор `ActivityId` не считается дубликатом: повторное выполнение этапа создаёт новый `TaskId`.",
     ]
 
@@ -459,14 +459,14 @@ def build_report(
         s3.append("✅ Все `task_created` имеют парное `task_completed`.")
     else:
         note = (f"Найдено `task_created` без `task_completed`: **{n_open}**. "
-                "Это **открытые задания на дату среза** — само по себе не аномалия "
+                "Это **открытые задания на дату среза** - само по себе не аномалия "
                 "(см. `task.md`: «Открытая заявка на дату выгрузки сама по себе не является аномалией»; "
                 "если закрытия нет, известна только нижняя граница длительности до среза). "
                 "Для диагностики показаны первые 10:\n\n")
         rows = []
         for _, r in linkage["open_created"].head(10).iterrows():
             rows.append([r["ProcessInstanceId"], r["EventId"], r["TaskId"], r["ActivityName"],
-                         r["Role"] or "—", fmt_ts(r["Timestamp"])])
+                         r["Role"] or "-", fmt_ts(r["Timestamp"])])
         s3.append(note + md_table(["ProcessInstanceId", "EventId", "TaskId", "ActivityName", "Role(ожид.)", "Создано"], rows))
     if len(linkage["created_blank_task"]):
         s3.append(f"⚠️ `task_created` с пустым `TaskId`: **{len(linkage['created_blank_task'])}** (нарушение целостности).")
@@ -482,10 +482,10 @@ def build_report(
         rows = []
         for _, r in blank_user_closed.head(10).iterrows():
             rows.append([r["ProcessInstanceId"], r["EventId"], r["TaskId"], r["ActivityName"],
-                         r["Role"] or "—", r["Result"] or "—", fmt_ts(r["Timestamp"])])
+                         r["Role"] or "-", r["Result"] or "-", fmt_ts(r["Timestamp"])])
         s4.append(f"⚠️ Найдено `task_completed` с пустым `UserId`: **{len(blank_user_closed)}**. Показаны первые 10:\n\n"
                   + md_table(["ProcessInstanceId", "EventId", "TaskId", "ActivityName", "Role", "Result", "Timestamp"], rows))
-    s4.append("ℹ️ Пустой `UserId` у `task_created`, `automatic_completed` (Role=system) и `process_completed` — **норма**, "
+    s4.append("ℹ️ Пустой `UserId` у `task_created`, `automatic_completed` (Role=system) и `process_completed` - **норма**, "
               "это не ошибка качества (см. `dataset_description.md`).")
     sections.append("\n\n".join(s4))
 
@@ -504,7 +504,7 @@ def build_report(
             int(req_process_level.get(rtype, 0)),
         ])
     s5.append(md_table(["RequestType", "Событий", "Процессов"], req_rows))
-    s5.append("Справочно: `standard` — обычная, `urgent` — срочная, `contract` — договорная заявка. "
+    s5.append("Справочно: `standard` - обычная, `urgent` - срочная, `contract` - договорная заявка. "
               f"Пустой `RequestType`: {n_blank_req}. Неизвестные значения: {unknown_req or 'нет'}.")
     if len(inconsistent_req):
         s5.append(f"⚠️ Процессы с непротиворечивым `RequestType` внутри: **{len(inconsistent_req)}** "
@@ -526,13 +526,13 @@ def build_report(
         ["Неизвестные Role", ", ".join(unknown_roles) if unknown_roles else "нет"],
         ["task_completed с Result вне {accept, return, reject}", int(len(bad_task_results))],
         ["process_completed с Result вне {fulfilled, rejected}", int(len(bad_process_results))],
-        ["TemplateVersion (уникальные)", ", ".join(template_versions) if template_versions else "—"],
+        ["TemplateVersion (уникальные)", ", ".join(template_versions) if template_versions else "-"],
     ]
     s6.append(md_table(["Проверка", "Значение"], extra_rows))
 
     s6.append("**Типы событий (EventType):**\n\n" + md_table(
         ["EventType", "Количество"], [[k, int(v)] for k, v in event_counts.items()]))
-    s6.append("**Роли (Role; пусто у task_created/automatic_completed/process_completed — норма):**\n\n" + md_table(
+    s6.append("**Роли (Role; пусто у task_created/automatic_completed/process_completed - норма):**\n\n" + md_table(
         ["Role", "Количество"], [[k or "_(пусто)_", int(v)] for k, v in role_counts.items()]))
     s6.append("**Результаты (Result; пусто допустимо):**\n\n" + md_table(
         ["Result", "Количество"], [[k or "_(пусто)_", int(v)] for k, v in result_counts.items()]))
@@ -555,11 +555,11 @@ def build_report(
         "## Примечания об интерпретации",
         "- **Пустые поля не всегда ошибка**: у `task_created` пустые `UserId`/`Role`; у `automatic_completed` пустой `UserId`, `Role=system`; "
         "у `process_started`/`process_completed` исполнитель не указан. Проверка «пустой `UserId`» применяется только к `task_completed`.",
-        "- `Status` задач и `Status` процесса — разные множества; `completed` у `automatic_completed` — учебное значение.",
+        "- `Status` задач и `Status` процесса - разные множества; `completed` у `automatic_completed` - учебное значение.",
         "- Порядок внутри процесса задаётся числовым `EventIndex`; файл глобально отсортирован по времени, но строки одной заявки не обязательно идут подряд.",
-        "- `task_created` без `task_completed` — открытое задание/процесс на дату среза, само по себе не аномалия; длительность такого задания — только нижняя граница.",
-        "- Повтор `ActivityId` — не обязательно дубликат: этап может выполняться после возврата; повторное выполнение создаёт новый `TaskId`.",
-        "- `auditor` — внеплановая проверка; обоснованность нельзя установить только по редкости (см. `task.md`).",
+        "- `task_created` без `task_completed` - открытое задание/процесс на дату среза, само по себе не аномалия; длительность такого задания - только нижняя граница.",
+        "- Повтор `ActivityId` - не обязательно дубликат: этап может выполняться после возврата; повторное выполнение создаёт новый `TaskId`.",
+        "- `auditor` - внеплановая проверка; обоснованность нельзя установить только по редкости (см. `task.md`).",
     ]
     sections.append("\n\n".join(notes))
 
